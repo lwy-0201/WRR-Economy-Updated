@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card p-3">
+  <h3>Invest</h3>
+  <form method="post">
+    <div class="mb-2">
+      <label>Asset</label>
+      <select class="form-select" name="asset">
+        {% for a in assets %}
+          <option value="{{ a }}">{{ a }} ({{ prices[a] if prices and prices.get(a) else 'n/a' }} EUR)</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="mb-2">
+      <label>Amount (EUR)</label>
+      <input class="form-control" name="amount" type="number" step="0.01" required value="10">
+    </div>
+    <div class="mb-2">
+      <label>Use currency</label>
+      <select class="form-select" name="currency">
+        {% for c in rates.keys() %}
+          <option value="{{ c }}">{{ c }} (1 {{c}} = {{ rates[c] }} EUR)</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button class="btn btn-primary">Submit Investment (applies next day)</button>
+  </form>
+  <hr>
+  <h5>Your balances</h5>
+  <ul>
+    {% for k, v in balances.items() %}
+      <li>{{ k }}: {{ "%.4f"|format(v) }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}

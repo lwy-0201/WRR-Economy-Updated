@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card p-3">
+  <h3>Admin Panel</h3>
+  <form method="post" action="{{ url_for('admin_adjust') }}">
+    <div class="mb-2">
+      <label>Target user id</label>
+      <input class="form-control" name="target_id" required>
+    </div>
+    <div class="mb-2">
+      <label>Currency (WRR/LC/KP)</label>
+      <input class="form-control" name="currency" required>
+    </div>
+    <div class="mb-2">
+      <label>Amount (set exact number)</label>
+      <input class="form-control" name="amount" type="number" step="0.01" required>
+    </div>
+    <button class="btn btn-warning">Set Balance</button>
+  </form>
+
+  <form method="post" action="{{ url_for('admin_freeze') }}" class="mt-2">
+    <div class="mb-2">
+      <label>Target user id</label>
+      <input class="form-control" name="target_id" required>
+    </div>
+    <div class="mb-2">
+      <select name="action" class="form-select">
+        <option value="freeze">Freeze</option>
+        <option value="unfreeze">Unfreeze</option>
+      </select>
+    </div>
+    <button class="btn btn-danger">Apply</button>
+  </form>
+
+  <hr>
+  <h5>Recent logs</h5>
+  <ul>
+    {% for l in logs %}
+      <li>[{{ l['ts'] }}] {{ l['level'] }} — {{ l['message'] }}</li>
+    {% else %}
+      <li>No logs</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}

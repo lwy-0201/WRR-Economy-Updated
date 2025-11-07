@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Market Dashboard</h2>
+
+<div class="row">
+  <div class="col-md-4">
+    <div class="card mb-3 p-3">
+      <h5>Exchange Rates (EUR per unit)</h5>
+      <ul>
+        <li>WRR: €{{ rates["WRR"] }}</li>
+        <li>LC: €{{ rates["LC"] }}</li>
+        <li>KP: €{{ rates["KP"] }}</li>
+      </ul>
+      <hr>
+      <h6>Choose asset</h6>
+      <select id="assetSelect" class="form-select mb-2">
+        {% for code, val in assets.items() %}
+          <option value="{{ code }}">{{ code }} — {{ val }}</option>
+        {% endfor %}
+      </select>
+      <button id="refreshBtn" class="btn btn-primary btn-sm">Refresh Chart</button>
+      <div id="assetInfo" class="mt-2"></div>
+    </div>
+
+    <div class="card p-3">
+      <h5>Balances (if logged in)</h5>
+      <ul id="balancesList">
+        <li>Log in to see balances</li>
+      </ul>
+      <form action="{{ url_for('cashout_route') }}" method="post">
+        <button class="btn btn-outline-success btn-sm">Cash out investments (once/day)</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-md-8">
+    <div class="card p-3 mb-3">
+      <canvas id="chartCanvas" height="250"></canvas>
+    </div>
+
+    <div class="card p-3">
+      <h5>Recent Logs</h5>
+      <ul id="logsList">
+        {% for l in logs %}
+          <li>[{{ l.ts }}] {{ l.level }} — {{ l.message }}</li>
+        {% else %}
+          <li>No logs yet.</li>
+        {% endfor %}
+      </ul>
+      <a href="{{ url_for('export_logs') }}" class="btn btn-secondary btn-sm">Export logs</a>
+    </div>
+  </div>
+</div>
+
+<script>
+const ASSETS = {{ assets | tojson }};
+const RATES = {{ rates | tojson }};
+const assetSelect = document.getElementById("assetSelect");
+const chartCanvas = document.getElementById("chartCanvas");
+let chart;
+
+async function loadAsset(asset) {
+  const res = await fetch(`/api/series/${asset}`);
+  const json = await res.json();
+  if (json.error) { alert(json.error); return; }
+  const labels = json.dates;
+  const data = json.values;
+  const latest = json.latest;
+  const wrr = json.wrr_rate;
+
+  document.getElementById("assetInfo").innerHTML = asset==="WRR"
+    ? `1 WRR ≈ ${wrr.toFixed(2)} EUR — ${ (wrr / RATES["LC"]).toFixed(2) } LC — ${(wrr / RATES["KP"]).toFixed(2)} KP`
+    : `Latest: ${latest.toFixed(2)} EUR ≈ ${(latest / wrr).toFixed(4)} WRR`;
+
+  if (chart) chart.destroy();
+  chart = new Chart(chartCanvas, {
+    type: 'line',
+    data: { labels: labels, datasets: [{ label: asset + ' price (EUR)', data: data, borderColor: 'rgb(75,192,192)', tension:0.2 }] },
+    options: { responsive:true, scales:{ y: { beginAtZero:false } } }
+  });
+
+  // load balances if logged in
+  const balRes = await fetch("/api/balances");
+  if (balRes.ok) {
+    const balJson = await balRes.json();
+    const ul = document.getElementById("balancesList"); ul.innerHTML = "";
+    for (const k in balJson) {
+      const li = document.createElement("li"); li.textContent = `${k}: ${Number(balJson[k]).toFixed(4)}`; ul.appendChild(li);
+    }
+  }
+  // logs refresh
+  const logsRes = await fetch("/api/logs");
+  if (logsRes.ok) {
+    const logsJson = await logsRes.json();
+    const ul = document.getElementById("logsList"); ul.innerHTML = "";
+    logsJson.forEach(it=> {
+      const li = document.createElement("li");
+      li.textContent = `[${it.ts}] ${it.level} — ${it.message}`;
+      ul.appendChild(li);
+    });
+  }
+}
+
+document.getElementById("refreshBtn").addEventListener("click", ()=> loadAsset(assetSelect.value));
+assetSelect.addEventListener("change", ()=> loadAsset(assetSelect.value));
+loadAsset(assetSelect.value);
+</script>
+{% endblock %}
